@@ -2271,7 +2271,9 @@ function selectIngredient(idx, query) {
   document.getElementById('ingSearchResults').classList.add('hidden');
   document.getElementById('ingSearchInput').value = '';
 
-  // Show quantity input inline
+  // Store selected ingredient for confirmAddIngredient to use
+  recipeState._pendingIng = ing;
+
   openModal('Add ' + ing.name, `
     <div style="margin-bottom:14px;font-size:14px;color:var(--text-dim)">
       ${ing.cal} cal · ${ing.protein}g protein per ${ing.per} ${ing.unit}
@@ -2283,32 +2285,34 @@ function selectIngredient(idx, query) {
       </div>
       <div class="form-group">
         <label class="form-label">Unit</label>
-        <input class="form-input" id="ingUnit" value="${esc(ing.unit)}" readonly style="color:var(--text-dim)">
+        <input class="form-input" id="ingUnit" value="${esc(ing.unit)}">
       </div>
     </div>
     <div class="btn-row mt-12">
       <button class="btn btn-secondary" onclick="renderRecipeModal(!!recipeState._editId)">Back</button>
-      <button class="btn btn-primary" onclick="confirmAddIngredient('db', ${JSON.stringify(ing).replace(/'/g, "\\'")})"">Add</button>
+      <button class="btn btn-primary" onclick="confirmAddIngredient()">Add</button>
     </div>
   `);
 }
 
-function confirmAddIngredient(type, dbIng) {
-  if (type === 'db') {
-    const qty = parseFloat(document.getElementById('ingQty').value) || 0;
-    if (qty <= 0) return;
-    const ratio = qty / dbIng.per;
-    recipeState.ingredients.push({
-      id: uid(),
-      name: dbIng.name,
-      qty: qty,
-      unit: dbIng.unit,
-      calPer: dbIng.cal / dbIng.per,
-      proteinPer: dbIng.protein / dbIng.per,
-      totalCal: Math.round(dbIng.cal * ratio * 10) / 10,
-      totalProtein: Math.round(dbIng.protein * ratio * 10) / 10
-    });
-  }
+function confirmAddIngredient() {
+  const ing = recipeState._pendingIng;
+  if (!ing) return;
+  const qty = parseFloat(document.getElementById('ingQty').value) || 0;
+  if (qty <= 0) return;
+  const unit = document.getElementById('ingUnit').value.trim() || ing.unit;
+  const ratio = qty / ing.per;
+  recipeState.ingredients.push({
+    id: uid(),
+    name: ing.name,
+    qty: qty,
+    unit: unit,
+    calPer: ing.cal / ing.per,
+    proteinPer: ing.protein / ing.per,
+    totalCal: Math.round(ing.cal * ratio * 10) / 10,
+    totalProtein: Math.round(ing.protein * ratio * 10) / 10
+  });
+  recipeState._pendingIng = null;
   renderRecipeModal(!!recipeState._editId);
 }
 
