@@ -1777,8 +1777,16 @@ function openNewMealModal() {
       </div>
     </div>
     <div class="form-group">
-      <label class="form-label">Category (optional)</label>
-      <input class="form-input" id="newMealCat" placeholder="e.g. Breakfast, Snack, Prep">
+      <label class="form-label">Category</label>
+      <select class="form-input" id="newMealCat">
+        <option value="">None</option>
+        <option value="Breakfast">Breakfast</option>
+        <option value="Lunch">Lunch</option>
+        <option value="Dinner">Dinner</option>
+        <option value="Snack">Snack</option>
+        <option value="Dessert">Dessert</option>
+        <option value="Meal Prep">Meal Prep</option>
+      </select>
     </div>
     <button class="btn btn-primary mt-12" onclick="saveNewMeal()">Save Meal</button>
   `);
@@ -1817,7 +1825,15 @@ function editSavedMeal(id) {
     </div>
     <div class="form-group">
       <label class="form-label">Category</label>
-      <input class="form-input" id="editSCat" value="${esc(m.category||'')}">
+      <select class="form-input" id="editSCat">
+        <option value="" ${!(m.category) ? 'selected' : ''}>None</option>
+        <option value="Breakfast" ${m.category==='Breakfast' ? 'selected' : ''}>Breakfast</option>
+        <option value="Lunch" ${m.category==='Lunch' ? 'selected' : ''}>Lunch</option>
+        <option value="Dinner" ${m.category==='Dinner' ? 'selected' : ''}>Dinner</option>
+        <option value="Snack" ${m.category==='Snack' ? 'selected' : ''}>Snack</option>
+        <option value="Dessert" ${m.category==='Dessert' ? 'selected' : ''}>Dessert</option>
+        <option value="Meal Prep" ${m.category==='Meal Prep' ? 'selected' : ''}>Meal Prep</option>
+      </select>
     </div>
     <button class="btn btn-primary mt-12" onclick="updateSavedMeal('${id}')">Save</button>
   `);
