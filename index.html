@@ -2164,13 +2164,8 @@ function openRecipeBuilder(editId) {
 }
 
 function renderRecipeModal(isEdit) {
-  // Preserve form values if modal is already open
-  const existingName = document.getElementById('recipeName');
-  if (existingName) recipeState.name = existingName.value;
-  const existingServings = document.getElementById('recipeServings');
-  if (existingServings) recipeState.servings = Math.max(1, parseInt(existingServings.value) || 1);
-  const existingNotes = document.getElementById('recipeNotes');
-  if (existingNotes) recipeState.notes = existingNotes.value;
+  // Also capture if re-rendering in place (e.g. removing an ingredient)
+  captureRecipeForm();
 
   const totals = calcRecipeTotals();
   const perServing = recipeState.servings > 0
@@ -2287,16 +2282,29 @@ function searchIngredients(q) {
   results.classList.remove('hidden');
 }
 
+// Save current recipe form values before modal gets replaced
+function captureRecipeForm() {
+  const el = document.getElementById('recipeName');
+  if (el) {
+    recipeState.name = el.value;
+    recipeState.servings = Math.max(1, parseInt(document.getElementById('recipeServings')?.value) || 1);
+    recipeState.notes = document.getElementById('recipeNotes')?.value || '';
+  }
+}
+
 function selectIngredient(idx, query) {
   const lq = query.toLowerCase();
   const allIngredients = [...state.customIngredients.map(c => ({...c, _custom: true})), ...INGREDIENTS];
   const matches = allIngredients.filter(ing => ing.name.toLowerCase().includes(lq));
   const ing = matches[idx];
   if (!ing) return;
+
+  // Save form state BEFORE replacing modal
+  captureRecipeForm();
+
   document.getElementById('ingSearchResults').classList.add('hidden');
   document.getElementById('ingSearchInput').value = '';
 
-  // Store selected ingredient for confirmAddIngredient to use
   recipeState._pendingIng = ing;
 
   openModal('Add ' + ing.name, `
@@ -2342,6 +2350,7 @@ function confirmAddIngredient() {
 }
 
 function openCustomIngredient() {
+  captureRecipeForm();
   openModal('Custom Ingredient', `
     <div class="form-group">
       <label class="form-label">Ingredient Name</label>
