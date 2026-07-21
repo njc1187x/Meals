@@ -1093,6 +1093,7 @@ const recipeState = {
   name: '',
   servings: 1,
   category: 'Meal Prep',
+  notes: '',
   ingredients: [] // [{ id, name, qty, unit, calPer, proteinPer, totalCal, totalProtein }]
 };
 
@@ -2163,6 +2164,14 @@ function openRecipeBuilder(editId) {
 }
 
 function renderRecipeModal(isEdit) {
+  // Preserve form values if modal is already open
+  const existingName = document.getElementById('recipeName');
+  if (existingName) recipeState.name = existingName.value;
+  const existingServings = document.getElementById('recipeServings');
+  if (existingServings) recipeState.servings = Math.max(1, parseInt(existingServings.value) || 1);
+  const existingNotes = document.getElementById('recipeNotes');
+  if (existingNotes) recipeState.notes = existingNotes.value;
+
   const totals = calcRecipeTotals();
   const perServing = recipeState.servings > 0
     ? { cal: Math.round(totals.cal / recipeState.servings), pro: Math.round(totals.pro / recipeState.servings) }
