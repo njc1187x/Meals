@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meals">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Meal Tracker</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #334155;
+  --border: #475569;
+  --text: #f1f5f9;
+  --text-dim: #94a3b8;
+  --accent: #22c55e;
+  --accent-dim: rgba(34, 197, 94, 0.15);
+  --warn: #f59e0b;
+  --warn-dim: rgba(245, 158, 11, 0.15);
+  --danger: #ef4444;
+  --danger-dim: rgba(239, 68, 68, 0.15);
+  --protein: #3b82f6;
+  --protein-dim: rgba(59, 130, 246, 0.15);
+  --radius: 12px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+/* ── Layout ── */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.header {
+  padding: calc(12px + var(--safe-top)) 16px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  flex-shrink: 0;
+}
+.header h1 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.content {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px;
+  padding-bottom: calc(72px + var(--safe-bottom));
+}
+
+.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding-bottom: var(--safe-bottom);
+  z-index: 100;
+}
+.tab-bar-inner {
+  display: flex;
+  width: 100%;
+  max-width: 480px;
+}
+.tab-btn {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 10px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.tab-btn.active { color: var(--accent); }
+.tab-btn svg { width: 22px; height: 22px; }
+
+/* ── Cards ── */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+}
+
+/* ── Progress bars ── */
+.macro-bar-wrap { margin-bottom: 12px; }
+.macro-bar-wrap:last-child { margin-bottom: 0; }
+.macro-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.macro-bar-label .val { font-variant-numeric: tabular-nums; }
+.macro-bar {
+  height: 10px;
+  background: var(--surface2);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.macro-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.3s ease;
+}
+.macro-bar-fill.cal { background: var(--accent); }
+.macro-bar-fill.protein { background: var(--protein); }
+.macro-bar-fill.over { background: var(--warn); }
+
+/* ── Date nav ── */
+.date-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.date-nav button {
+  background: var(--surface2);
+  border: none;
+  color: var(--text);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.date-nav .date-label {
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 140px;
+  text-align: center;
+}
+.date-nav input[type="date"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* ── Meal list ── */
+.meal-entry {
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(71, 85, 105, 0.4);
+  gap: 12px;
+}
+.meal-entry:last-child { border-bottom: none; }
+.meal-entry-info { flex: 1; min-width: 0; }
+.meal-entry-name {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meal-entry-macros {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.meal-entry-macros .cal-val { color: var(--accent); }
+.meal-entry-macros .pro-val { color: var(--protein); }
+.meal-entry-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover { background: var(--surface2); color: var(--text); }
+.icon-btn.danger:hover { color: var(--danger); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  width: 100%;
+}
+.btn:active { opacity: 0.8; }
+.btn-primary { background: var(--accent); color: #0f172a; }
+.btn-secondary { background: var(--surface2); color: var(--text); }
+.btn-small { padding: 8px 12px; font-size: 13px; width: auto; }
+.btn-row { display: flex; gap: 8px; margin-top: 12px; }
+
+/* ── Form ── */
+.form-group { margin-bottom: 14px; }
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-bottom: 5px;
+}
+.form-input {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.form-input:focus { border-color: var(--accent); }
+select.form-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+.form-row {
+  display: flex;
+  gap: 10px;
+}
+.form-row .form-group { flex: 1; }
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.modal-overlay.show { opacity: 1; pointer-events: auto; }
+.modal {
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  padding: 24px 20px calc(20px + var(--safe-bottom));
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  overflow-y: auto;
+  transform: translateY(100%);
+  transition: transform 0.25s ease;
+}
+.modal-overlay.show .modal { transform: translateY(0); }
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.modal-title { font-size: 18px; font-weight: 700; }
+.modal-close {
+  background: var(--surface2);
+  border: none;
+  color: var(--text);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Saved meals list ── */
+.saved-meal-card {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.saved-meal-card:active { background: var(--surface2); }
+.saved-meal-card .meal-entry-info { flex: 1; }
+.saved-meal-card .fav-star {
+  color: var(--text-dim);
+  font-size: 18px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+}
+.saved-meal-card .fav-star.active { color: var(--warn); }
+
+/* ── Search ── */
+.search-wrap {
+  position: relative;
+  margin-bottom: 12px;
+}
+.search-wrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--text-dim);
+}
+.search-input {
+  width: 100%;
+  padding: 10px 12px 10px 36px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 16px;
+  outline: none;
+}
+.search-input:focus { border-color: var(--accent); }
+
+/* ── Quick add chips ── */
+.quick-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.quick-chip {
+  padding: 6px 12px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(34,197,94,0.3);
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.quick-chip:active { background: rgba(34,197,94,0.3); }
+
+/* ── Pantry & matcher ── */
+.pantry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+  min-height: 32px;
+}
+.pantry-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(34,197,94,0.3);
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pantry-chip .chip-x {
+  cursor: pointer;
+  opacity: 0.6;
+  font-size: 14px;
+  line-height: 1;
+  margin-left: 2px;
+}
+.pantry-chip .chip-x:hover { opacity: 1; }
+
+.match-card {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.match-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.match-name { font-size: 15px; font-weight: 700; }
+.match-pct {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+}
+.match-pct.full { background: var(--accent-dim); color: var(--accent); }
+.match-pct.partial { background: var(--warn-dim); color: var(--warn); }
+.match-pct.low { background: var(--danger-dim); color: var(--danger); }
+.match-ings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.match-ing {
+  font-size: 11px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.match-ing.have { background: var(--accent-dim); color: var(--accent); }
+.match-ing.need { background: var(--danger-dim); color: var(--danger); }
+
+.pantry-count {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+/* ── Recipe builder ── */
+.recipe-totals {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+}
+.recipe-totals .rt-block { flex: 1; }
+.recipe-totals .rt-val {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.recipe-totals .rt-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.recipe-totals .rt-val.cal { color: var(--accent); }
+.recipe-totals .rt-val.pro { color: var(--protein); }
+
+.recipe-ing-list { margin-bottom: 14px; }
+.recipe-ing-item {
+  display: flex;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(71,85,105,0.3);
+  gap: 8px;
+}
+.recipe-ing-item:last-child { border-bottom: none; }
+.recipe-ing-info { flex: 1; min-width: 0; }
+.recipe-ing-name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recipe-ing-detail {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.ing-search-results {
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  margin-top: -4px;
+  margin-bottom: 12px;
+}
+.ing-search-results.hidden { display: none; }
+.ing-result {
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 14px;
+  border-bottom: 1px solid rgba(71,85,105,0.2);
+  transition: background 0.1s;
+}
+.ing-result:last-child { border-bottom: none; }
+.ing-result:active { background: var(--surface2); }
+.ing-result .ing-r-name { font-weight: 600; }
+.ing-result .ing-r-meta { font-size: 12px; color: var(--text-dim); }
+
+.servings-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.servings-control span { font-size: 14px; color: var(--text-dim); font-weight: 600; }
+.servings-control input {
+  width: 60px;
+  padding: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+.servings-control input:focus { border-color: var(--accent); }
+
+.recipe-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(139,92,246,0.15);
+  color: #a78bfa;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* ── Empty state ── */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-dim);
+}
+.empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.4; }
+.empty-state p { font-size: 14px; }
+
+/* ── Progress tab ── */
+.week-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.day-col {
+  flex: 1;
+  text-align: center;
+}
+.day-col .day-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.day-col .day-dot {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 1px;
+}
+.day-dot.empty { background: var(--surface2); color: var(--text-dim); }
+.day-dot.logged { background: var(--accent-dim); color: var(--accent); }
+.day-dot.over { background: var(--warn-dim); color: var(--warn); }
+.day-dot.today { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ── Settings ── */
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(71,85,105,0.4);
+}
+.setting-row:last-child { border-bottom: none; }
+.setting-label { font-size: 14px; font-weight: 600; }
+.setting-value {
+  font-size: 14px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setting-value input {
+  width: 80px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 16px;
+  text-align: right;
+  outline: none;
+}
+.setting-value input:focus { border-color: var(--accent); }
+
+/* ── Sync status ── */
+.sync-status {
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 4px;
+}
+.sync-status.syncing { color: var(--warn); }
+.sync-status.error { color: var(--danger); }
+.sync-status.ok { color: var(--accent); }
+
+/* ── Utility ── */
+.hidden { display: none !important; }
+.mt-8 { margin-top: 8px; }
+.mt-12 { margin-top: 12px; }
+.text-center { text-align: center; }
+
+/* ── Remaining macros ── */
+.macro-remaining {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+.macro-remaining .remain-val { font-weight: 700; }
+.macro-remaining .remain-val.over { color: var(--warn); }
+
+/* ── Copy day ── */
+.copy-day-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.copy-day-btn {
+  padding: 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.copy-day-btn.selected {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── Shopping list ── */
+.shop-recipe-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: var(--bg);
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.shop-recipe-pick label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shop-recipe-pick input[type="checkbox"] { flex-shrink: 0; }
+.shop-recipe-pick input[type="number"] {
+  width: 50px;
+  padding: 4px 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+  outline: none;
+}
+
+.shop-list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(71,85,105,0.3);
+  font-size: 14px;
+}
+.shop-list-item:last-child { border-bottom: none; }
+.shop-list-item .shop-name { font-weight: 600; }
+.shop-list-item .shop-qty { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.shop-list-item.in-pantry { opacity: 0.5; text-decoration: line-through; }
+
+/* ── Recent meals ── */
+.recent-meal-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text);
+  transition: background 0.15s;
+}
+.recent-meal-chip:active { background: var(--accent-dim); }
+
+/* ── Prep notes ── */
+.prep-notes {
+  white-space: pre-wrap;
+  font-size: 13px;
+  color: var(--text-dim);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+textarea.form-input {
+  resize: vertical;
+  min-height: 80px;
+  font-family: inherit;
+  line-height: 1.5;
+}
+</style>
+</head>
+<body>
+
+<!-- Service worker cleanup -->
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(regs => {
+    regs.forEach(r => r.unregister());
+  });
+  if (window.caches) caches.keys().then(k => k.forEach(n => caches.delete(n)));
+}
+</script>
+
+<div class="app">
+  <div class="header">
+    <div style="display:flex;align-items:center;justify-content:center;position:relative">
+      <h1>Meal Tracker</h1>
+      <div class="sync-status" id="syncStatus" style="position:absolute;right:0"></div>
+    </div>
+  </div>
+
+  <div class="content" id="content"></div>
+
+  <div class="tab-bar">
+    <div class="tab-bar-inner">
+      <button class="tab-btn active" data-tab="log" onclick="switchTab('log')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Log
+      </button>
+      <button class="tab-btn" data-tab="meals" onclick="switchTab('meals')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+        Meals
+      </button>
+      <button class="tab-btn" data-tab="progress" onclick="switchTab('progress')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Progress
+      </button>
+      <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+// ── State ──
+const state = {
+  tab: 'log',
+  date: todayStr(),
+  dailyLog: {},    // { "2026-07-21": { meals: [...] } }
+  savedMeals: [],  // [{ id, name, calories, protein, category, favorite }]
+  customIngredients: [], // [{ name, cal, protein, per, unit }]
+  pantry: [], // ['Ground beef 80/20', 'White rice (uncooked)', ...]
+  settings: {
+    calorieTarget: 2500,
+    proteinTarget: 180,
+    supabaseUrl: 'https://pzezpyvvrstfnmnsvhwf.supabase.co',
+    supabaseKey: 'sb_publishable_F3HUMwLRZv-RTNeF0Ab3cA_XKFC2FED'
+  },
+  saving: false,
+  dirty: false
+};
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function formatDate(str) {
+  const [y, m, d] = str.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${days[dt.getDay()]}, ${months[dt.getMonth()]} ${d}`;
+}
+
+function shiftDate(str, delta) {
+  const [y, m, d] = str.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  dt.setDate(dt.getDate() + delta);
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+// ── Ingredient Database (cal & protein per unit) ──
+const INGREDIENTS = [
+  // ── Proteins (25) ──
+  { name: 'Ground beef 80/20', cal: 1152, protein: 77, per: 1, unit: 'lb' },
+  { name: 'Ground beef 90/10', cal: 771, protein: 86, per: 1, unit: 'lb' },
+  { name: 'Ground beef 96/4', cal: 624, protein: 96, per: 1, unit: 'lb' },
+  { name: 'Ground turkey 93/7', cal: 672, protein: 86, per: 1, unit: 'lb' },
+  { name: 'Ground turkey 85/15', cal: 864, protein: 77, per: 1, unit: 'lb' },
+  { name: 'Ground chicken', cal: 688, protein: 82, per: 1, unit: 'lb' },
+  { name: 'Ground pork', cal: 1072, protein: 72, per: 1, unit: 'lb' },
+  { name: 'Chicken breast', cal: 496, protein: 93, per: 1, unit: 'lb' },
+  { name: 'Chicken thigh (boneless)', cal: 720, protein: 80, per: 1, unit: 'lb' },
+  { name: 'Chicken drumstick', cal: 172, protein: 28, per: 1, unit: 'drumstick' },
+  { name: 'Chicken sausage link', cal: 140, protein: 14, per: 1, unit: 'link' },
+  { name: 'Italian sausage link', cal: 286, protein: 16, per: 1, unit: 'link' },
+  { name: 'Turkey sausage link', cal: 80, protein: 10, per: 1, unit: 'link' },
+  { name: 'Salmon fillet', cal: 832, protein: 80, per: 1, unit: 'lb' },
+  { name: 'Tilapia', cal: 436, protein: 91, per: 1, unit: 'lb' },
+  { name: 'Cod', cal: 368, protein: 80, per: 1, unit: 'lb' },
+  { name: 'Shrimp (peeled)', cal: 480, protein: 92, per: 1, unit: 'lb' },
+  { name: 'Canned tuna (in water)', cal: 100, protein: 22, per: 1, unit: 'can (5oz)' },
+  { name: 'Canned chicken breast', cal: 150, protein: 30, per: 1, unit: 'can (10oz)' },
+  { name: 'Pork tenderloin', cal: 544, protein: 92, per: 1, unit: 'lb' },
+  { name: 'Pork chop (boneless)', cal: 608, protein: 88, per: 1, unit: 'lb' },
+  { name: 'Steak sirloin', cal: 720, protein: 88, per: 1, unit: 'lb' },
+  { name: 'Steak ribeye', cal: 1136, protein: 72, per: 1, unit: 'lb' },
+  { name: 'Deli turkey', cal: 26, protein: 4.5, per: 1, unit: 'slice' },
+  { name: 'Deli ham', cal: 30, protein: 5, per: 1, unit: 'slice' },
+  { name: 'Pepperoni', cal: 26, protein: 1.1, per: 1, unit: 'slice' },
+  { name: 'Bacon', cal: 43, protein: 3, per: 1, unit: 'slice' },
+  { name: 'Turkey bacon', cal: 30, protein: 2, per: 1, unit: 'slice' },
+  { name: 'Eggs', cal: 72, protein: 6, per: 1, unit: 'large' },
+  { name: 'Egg whites', cal: 17, protein: 3.6, per: 1, unit: 'large' },
+  { name: 'Tofu (firm)', cal: 183, protein: 20, per: 1, unit: 'cup' },
+  { name: 'Tempeh', cal: 320, protein: 31, per: 1, unit: 'cup' },
+  { name: 'Bison (ground)', cal: 720, protein: 88, per: 1, unit: 'lb' },
+  { name: 'Beef jerky', cal: 82, protein: 7, per: 1, unit: 'oz' },
+
+  // ── Grains & carbs (22) ──
+  { name: 'White rice (uncooked)', cal: 675, protein: 13, per: 1, unit: 'cup' },
+  { name: 'Brown rice (uncooked)', cal: 680, protein: 14, per: 1, unit: 'cup' },
+  { name: 'Jasmine rice (uncooked)', cal: 640, protein: 12, per: 1, unit: 'cup' },
+  { name: 'Basmati rice (uncooked)', cal: 650, protein: 13, per: 1, unit: 'cup' },
+  { name: 'Pasta (dry)', cal: 1680, protein: 56, per: 1, unit: 'lb' },
+  { name: 'Egg noodles (dry)', cal: 220, protein: 8, per: 1, unit: 'cup' },
+  { name: 'Rice noodles (dry)', cal: 192, protein: 1.6, per: 1, unit: 'cup' },
+  { name: 'Quinoa (dry)', cal: 626, protein: 24, per: 1, unit: 'cup' },
+  { name: 'Couscous (dry)', cal: 650, protein: 22, per: 1, unit: 'cup' },
+  { name: 'Oats (dry)', cal: 307, protein: 11, per: 1, unit: 'cup' },
+  { name: 'Bread', cal: 79, protein: 3, per: 1, unit: 'slice' },
+  { name: 'Bread (whole wheat)', cal: 81, protein: 4, per: 1, unit: 'slice' },
+  { name: 'Hamburger bun', cal: 140, protein: 4, per: 1, unit: 'bun' },
+  { name: 'Hot dog bun', cal: 120, protein: 4, per: 1, unit: 'bun' },
+  { name: 'Bagel (plain)', cal: 270, protein: 10, per: 1, unit: 'bagel' },
+  { name: 'English muffin', cal: 134, protein: 5, per: 1, unit: 'muffin' },
+  { name: 'Pita bread', cal: 165, protein: 5.5, per: 1, unit: 'pita' },
+  { name: 'Tortilla flour 10"', cal: 290, protein: 7, per: 1, unit: 'tortilla' },
+  { name: 'Tortilla corn', cal: 60, protein: 1.5, per: 1, unit: 'tortilla' },
+  { name: 'Low carb wrap', cal: 80, protein: 5, per: 1, unit: 'wrap' },
+  { name: 'Sweet potato', cal: 390, protein: 7, per: 1, unit: 'lb' },
+  { name: 'Russet potato', cal: 400, protein: 9, per: 1, unit: 'lb' },
+  { name: 'Granola', cal: 200, protein: 4, per: 0.33, unit: 'cup' },
+  { name: 'Rice cakes', cal: 35, protein: 0.7, per: 1, unit: 'cake' },
+  { name: 'Instant ramen noodles', cal: 380, protein: 8, per: 1, unit: 'block' },
+  { name: 'Breadcrumbs (plain)', cal: 110, protein: 4, per: 0.25, unit: 'cup' },
+  { name: 'Panko breadcrumbs', cal: 110, protein: 3, per: 0.25, unit: 'cup' },
+
+  // ── Vegetables (22) ──
+  { name: 'Tomato (canned diced)', cal: 35, protein: 1.5, per: 1, unit: 'oz' },
+  { name: 'Tomato (fresh)', cal: 5, protein: 0.2, per: 1, unit: 'oz' },
+  { name: 'Tomato paste', cal: 13, protein: 0.7, per: 1, unit: 'tbsp' },
+  { name: 'Tomato sauce (canned)', cal: 7, protein: 0.3, per: 1, unit: 'oz' },
+  { name: 'Broccoli', cal: 31, protein: 2.5, per: 1, unit: 'cup' },
+  { name: 'Cauliflower', cal: 27, protein: 2, per: 1, unit: 'cup' },
+  { name: 'Spinach (raw)', cal: 7, protein: 0.9, per: 1, unit: 'cup' },
+  { name: 'Spinach (frozen)', cal: 36, protein: 4.7, per: 1, unit: 'cup' },
+  { name: 'Kale (raw)', cal: 33, protein: 2.2, per: 1, unit: 'cup' },
+  { name: 'Bell pepper', cal: 30, protein: 1, per: 1, unit: 'medium' },
+  { name: 'Jalapeño', cal: 4, protein: 0.1, per: 1, unit: 'pepper' },
+  { name: 'Onion', cal: 44, protein: 1.2, per: 1, unit: 'medium' },
+  { name: 'Garlic', cal: 5, protein: 0.2, per: 1, unit: 'clove' },
+  { name: 'Mushrooms (sliced)', cal: 15, protein: 2.2, per: 1, unit: 'cup' },
+  { name: 'Zucchini', cal: 33, protein: 2.4, per: 1, unit: 'medium' },
+  { name: 'Corn (canned)', cal: 133, protein: 4.2, per: 1, unit: 'cup' },
+  { name: 'Green beans', cal: 31, protein: 1.8, per: 1, unit: 'cup' },
+  { name: 'Peas (frozen)', cal: 117, protein: 8, per: 1, unit: 'cup' },
+  { name: 'Carrots', cal: 52, protein: 1.2, per: 1, unit: 'cup' },
+  { name: 'Celery', cal: 14, protein: 0.7, per: 1, unit: 'cup' },
+  { name: 'Cucumber', cal: 16, protein: 0.7, per: 1, unit: 'cup' },
+  { name: 'Cabbage (shredded)', cal: 22, protein: 1.1, per: 1, unit: 'cup' },
+  { name: 'Romaine lettuce', cal: 8, protein: 0.6, per: 1, unit: 'cup' },
+  { name: 'Asparagus', cal: 27, protein: 3, per: 1, unit: 'cup' },
+  { name: 'Brussels sprouts', cal: 56, protein: 4, per: 1, unit: 'cup' },
+  { name: 'Edamame (shelled)', cal: 188, protein: 18, per: 1, unit: 'cup' },
+  { name: 'Mixed vegetables (frozen)', cal: 82, protein: 4, per: 1, unit: 'cup' },
+
+  // ── Legumes (8) ──
+  { name: 'Black beans (canned, drained)', cal: 227, protein: 15, per: 1, unit: 'cup' },
+  { name: 'Kidney beans (canned, drained)', cal: 210, protein: 14, per: 1, unit: 'cup' },
+  { name: 'Pinto beans (canned, drained)', cal: 206, protein: 12, per: 1, unit: 'cup' },
+  { name: 'Chickpeas (canned, drained)', cal: 269, protein: 14.5, per: 1, unit: 'cup' },
+  { name: 'Refried beans', cal: 217, protein: 13, per: 1, unit: 'cup' },
+  { name: 'Lentils (dry)', cal: 676, protein: 50, per: 1, unit: 'cup' },
+  { name: 'Hummus', cal: 25, protein: 1.2, per: 1, unit: 'tbsp' },
+
+  // ── Dairy & cheese (28) ──
+  { name: 'Cheddar cheese', cal: 113, protein: 7, per: 1, unit: 'oz' },
+  { name: 'Cheddar cheese (reduced fat)', cal: 80, protein: 9, per: 1, unit: 'oz' },
+  { name: 'Mozzarella (whole milk, shredded)', cal: 85, protein: 6, per: 1, unit: 'oz' },
+  { name: 'Mozzarella (part skim, shredded)', cal: 72, protein: 7, per: 1, unit: 'oz' },
+  { name: 'Pepper jack cheese', cal: 110, protein: 7, per: 1, unit: 'oz' },
+  { name: 'Swiss cheese', cal: 106, protein: 8, per: 1, unit: 'oz' },
+  { name: 'Provolone cheese', cal: 98, protein: 7, per: 1, unit: 'oz' },
+  { name: 'Feta cheese (crumbled)', cal: 75, protein: 4, per: 1, unit: 'oz' },
+  { name: 'Ricotta (part skim)', cal: 171, protein: 14, per: 0.5, unit: 'cup' },
+  { name: 'Cottage cheese (2%)', cal: 183, protein: 24, per: 1, unit: 'cup' },
+  { name: 'Cottage cheese (nonfat)', cal: 120, protein: 24, per: 1, unit: 'cup' },
+  { name: 'Parmesan (grated)', cal: 21, protein: 1.9, per: 1, unit: 'tbsp' },
+  { name: 'String cheese (part skim)', cal: 80, protein: 7, per: 1, unit: 'stick' },
+  { name: 'American cheese (slice)', cal: 60, protein: 4, per: 1, unit: 'slice' },
+  { name: 'Greek yogurt (plain nonfat)', cal: 100, protein: 17, per: 1, unit: 'cup' },
+  { name: 'Greek yogurt (plain whole)', cal: 220, protein: 20, per: 1, unit: 'cup' },
+  { name: 'Skyr (plain)', cal: 110, protein: 19, per: 0.75, unit: 'cup' },
+  { name: 'Milk (whole)', cal: 149, protein: 8, per: 1, unit: 'cup' },
+  { name: 'Milk (2%)', cal: 122, protein: 8, per: 1, unit: 'cup' },
+  { name: 'Milk (skim)', cal: 83, protein: 8, per: 1, unit: 'cup' },
+  { name: 'Almond milk (unsweetened)', cal: 30, protein: 1, per: 1, unit: 'cup' },
+  { name: 'Oat milk', cal: 120, protein: 3, per: 1, unit: 'cup' },
+  { name: 'Heavy cream', cal: 52, protein: 0.4, per: 1, unit: 'tbsp' },
+  { name: 'Half and half', cal: 20, protein: 0.4, per: 1, unit: 'tbsp' },
+  { name: 'Cream cheese', cal: 50, protein: 1, per: 1, unit: 'tbsp' },
+  { name: 'Cream cheese (light)', cal: 30, protein: 1.5, per: 1, unit: 'tbsp' },
+  { name: 'Sour cream', cal: 23, protein: 0.3, per: 1, unit: 'tbsp' },
+  { name: 'Sour cream (light)', cal: 18, protein: 0.4, per: 1, unit: 'tbsp' },
+
+  // ── Fats & oils (7) ──
+  { name: 'Butter', cal: 102, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Ghee', cal: 112, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Olive oil', cal: 119, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Coconut oil', cal: 121, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Vegetable oil', cal: 120, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Sesame oil', cal: 120, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Avocado', cal: 240, protein: 3, per: 1, unit: 'medium' },
+  { name: 'Cooking spray', cal: 0, protein: 0, per: 1, unit: 'spray' },
+
+  // ── Nuts & seeds (10) ──
+  { name: 'Peanut butter', cal: 94, protein: 4, per: 1, unit: 'tbsp' },
+  { name: 'Almond butter', cal: 98, protein: 3.4, per: 1, unit: 'tbsp' },
+  { name: 'Almonds', cal: 164, protein: 6, per: 1, unit: 'oz' },
+  { name: 'Walnuts', cal: 185, protein: 4.3, per: 1, unit: 'oz' },
+  { name: 'Cashews', cal: 157, protein: 5, per: 1, unit: 'oz' },
+  { name: 'Pecans', cal: 196, protein: 2.6, per: 1, unit: 'oz' },
+  { name: 'Sunflower seeds', cal: 165, protein: 5.5, per: 1, unit: 'oz' },
+  { name: 'Chia seeds', cal: 58, protein: 2, per: 1, unit: 'tbsp' },
+  { name: 'Flax seeds (ground)', cal: 37, protein: 1.3, per: 1, unit: 'tbsp' },
+  { name: 'Hemp hearts', cal: 56, protein: 3.3, per: 1, unit: 'tbsp' },
+
+  // ── Fruits (15) ──
+  { name: 'Banana', cal: 105, protein: 1.3, per: 1, unit: 'medium' },
+  { name: 'Apple', cal: 95, protein: 0.5, per: 1, unit: 'medium' },
+  { name: 'Orange', cal: 62, protein: 1.2, per: 1, unit: 'medium' },
+  { name: 'Blueberries', cal: 84, protein: 1.1, per: 1, unit: 'cup' },
+  { name: 'Strawberries', cal: 49, protein: 1, per: 1, unit: 'cup' },
+  { name: 'Raspberries', cal: 64, protein: 1.5, per: 1, unit: 'cup' },
+  { name: 'Grapes', cal: 62, protein: 0.6, per: 1, unit: 'cup' },
+  { name: 'Mango (frozen chunks)', cal: 99, protein: 1.4, per: 1, unit: 'cup' },
+  { name: 'Pineapple (canned, drained)', cal: 109, protein: 0.9, per: 1, unit: 'cup' },
+  { name: 'Raisins', cal: 85, protein: 0.9, per: 1, unit: 'oz' },
+  { name: 'Dates (medjool)', cal: 67, protein: 0.4, per: 1, unit: 'date' },
+  { name: 'Dried cranberries', cal: 123, protein: 0, per: 1, unit: 'oz' },
+  { name: 'Lemon juice', cal: 3, protein: 0.1, per: 1, unit: 'tbsp' },
+  { name: 'Lime juice', cal: 3, protein: 0.1, per: 1, unit: 'tbsp' },
+  { name: 'Frozen mixed berries', cal: 70, protein: 1, per: 1, unit: 'cup' },
+
+  // ── Sauces & condiments (22) ──
+  { name: 'Ketchup', cal: 20, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Yellow mustard', cal: 3, protein: 0.2, per: 1, unit: 'tsp' },
+  { name: 'Dijon mustard', cal: 5, protein: 0.3, per: 1, unit: 'tsp' },
+  { name: 'Mayo', cal: 94, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Mayo (light)', cal: 35, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Salsa', cal: 10, protein: 0.5, per: 2, unit: 'tbsp' },
+  { name: 'Soy sauce', cal: 9, protein: 0.9, per: 1, unit: 'tbsp' },
+  { name: 'Low sodium soy sauce', cal: 9, protein: 0.9, per: 1, unit: 'tbsp' },
+  { name: 'Sriracha', cal: 5, protein: 0, per: 1, unit: 'tsp' },
+  { name: 'Hot sauce', cal: 0, protein: 0, per: 1, unit: 'tsp' },
+  { name: 'Buffalo sauce', cal: 0, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'BBQ sauce', cal: 29, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Teriyaki sauce', cal: 16, protein: 1, per: 1, unit: 'tbsp' },
+  { name: 'Hoisin sauce', cal: 35, protein: 0.5, per: 1, unit: 'tbsp' },
+  { name: 'Worcestershire sauce', cal: 13, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Marinara sauce', cal: 66, protein: 2, per: 0.5, unit: 'cup' },
+  { name: 'Pesto', cal: 80, protein: 2.5, per: 1, unit: 'tbsp' },
+  { name: 'Tahini', cal: 89, protein: 2.6, per: 1, unit: 'tbsp' },
+  { name: 'Ranch dressing', cal: 73, protein: 0.4, per: 1, unit: 'tbsp' },
+  { name: 'Italian dressing', cal: 35, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Balsamic vinegar', cal: 14, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Apple cider vinegar', cal: 3, protein: 0, per: 1, unit: 'tbsp' },
+
+  // ── Sweeteners & baking (8) ──
+  { name: 'Honey', cal: 64, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Maple syrup', cal: 52, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Sugar (white)', cal: 49, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Brown sugar', cal: 52, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'All-purpose flour', cal: 455, protein: 13, per: 1, unit: 'cup' },
+  { name: 'Cornstarch', cal: 31, protein: 0, per: 1, unit: 'tbsp' },
+  { name: 'Cocoa powder (unsweetened)', cal: 12, protein: 1, per: 1, unit: 'tbsp' },
+  { name: 'Coconut flakes (unsweetened)', cal: 70, protein: 0.7, per: 2, unit: 'tbsp' },
+
+  // ── Protein supplements (4) ──
+  { name: 'Whey protein powder', cal: 120, protein: 24, per: 1, unit: 'scoop' },
+  { name: 'Casein protein powder', cal: 120, protein: 24, per: 1, unit: 'scoop' },
+  { name: 'Collagen peptides', cal: 35, protein: 9, per: 1, unit: 'scoop' },
+  { name: 'Creatine monohydrate', cal: 0, protein: 0, per: 1, unit: 'tsp' },
+];
+
+// ── Recipe builder state ──
+const recipeState = {
+  name: '',
+  servings: 1,
+  category: 'Meal Prep',
+  ingredients: [] // [{ id, name, qty, unit, calPer, proteinPer, totalCal, totalProtein }]
+};
+
+function resetRecipeState() {
+  recipeState.name = '';
+  recipeState.servings = 1;
+  recipeState.category = 'Meal Prep';
+  recipeState.notes = '';
+  recipeState.ingredients = [];
+}
+
+// ── Supabase sync (cloud = source of truth) ──
+const SB_URL = 'https://pzezpyvvrstfnmnsvhwf.supabase.co';
+const SB_KEY = 'sb_publishable_F3HUMwLRZv-RTNeF0Ab3cA_XKFC2FED';
+
+async function sbFetch(method, key, value) {
+  const headers = {
+    'apikey': SB_KEY,
+    'Authorization': `Bearer ${SB_KEY}`,
+    'Content-Type': 'application/json',
+    'Prefer': method === 'POST' ? 'resolution=merge-duplicates' : ''
+  };
+  const base = `${SB_URL}/rest/v1/meal_data`;
+  if (method === 'GET') {
+    const r = await fetch(`${base}?key=eq.${key}&select=value`, { headers });
+    if (!r.ok) throw new Error(`GET ${key}: ${r.status}`);
+    const d = await r.json();
+    return d.length ? d[0].value : null;
+  } else {
+    const r = await fetch(base, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ key, value, updated_at: new Date().toISOString() })
+    });
+    if (!r.ok) throw new Error(`POST ${key}: ${r.status}`);
+  }
+}
+
+// Push all state to cloud, then cache locally
+async function cloudSave() {
+  if (state.saving) return;
+  state.saving = true;
+  setSyncStatus('Saving...', 'syncing');
+  try {
+    await Promise.all([
+      sbFetch('POST', 'dailyLog', state.dailyLog),
+      sbFetch('POST', 'savedMeals', state.savedMeals),
+      sbFetch('POST', 'customIngredients', state.customIngredients),
+      sbFetch('POST', 'pantry', state.pantry),
+      sbFetch('POST', 'settings', state.settings)
+    ]);
+    // Cloud confirmed — now cache locally
+    cacheLocal();
+    state.dirty = false;
+    setSyncStatus('Synced', 'ok');
+    setTimeout(() => { if (!state.dirty) setSyncStatus(''); }, 2000);
+  } catch(e) {
+    console.error('Cloud save error', e);
+    // Still cache locally as fallback
+    cacheLocal();
+    setSyncStatus('Offline', 'error');
+  }
+  state.saving = false;
+}
+
+// Pull all state from cloud, update local cache
+async function cloudLoad() {
+  setSyncStatus('Loading...', 'syncing');
+  try {
+    const [dl, sm, ci, pa, st] = await Promise.all([
+      sbFetch('GET', 'dailyLog'),
+      sbFetch('GET', 'savedMeals'),
+      sbFetch('GET', 'customIngredients'),
+      sbFetch('GET', 'pantry'),
+      sbFetch('GET', 'settings')
+    ]);
+    if (dl) state.dailyLog = dl;
+    if (sm) state.savedMeals = sm;
+    if (ci) state.customIngredients = ci;
+    if (pa) state.pantry = pa;
+    if (st) {
+      // Preserve the Supabase config, merge the rest
+      const { supabaseUrl, supabaseKey, ...rest } = st;
+      Object.assign(state.settings, rest);
+    }
+    cacheLocal();
+    state.dirty = false;
+    setSyncStatus('Synced', 'ok');
+    setTimeout(() => setSyncStatus(''), 2000);
+    render();
+  } catch(e) {
+    console.error('Cloud load error', e);
+    // Fall back to local cache
+    loadLocalCache();
+    setSyncStatus('Offline', 'error');
+    render();
+  }
+}
+
+// Local cache (read-through only, not source of truth)
+function cacheLocal() {
+  localStorage.setItem('mt_dailyLog', JSON.stringify(state.dailyLog));
+  localStorage.setItem('mt_savedMeals', JSON.stringify(state.savedMeals));
+  localStorage.setItem('mt_customIngredients', JSON.stringify(state.customIngredients));
+  localStorage.setItem('mt_pantry', JSON.stringify(state.pantry));
+  localStorage.setItem('mt_settings', JSON.stringify(state.settings));
+}
+
+function loadLocalCache() {
+  try {
+    const dl = localStorage.getItem('mt_dailyLog');
+    if (dl) state.dailyLog = JSON.parse(dl);
+    const sm = localStorage.getItem('mt_savedMeals');
+    if (sm) state.savedMeals = JSON.parse(sm);
+    const ci = localStorage.getItem('mt_customIngredients');
+    if (ci) state.customIngredients = JSON.parse(ci);
+    const pa = localStorage.getItem('mt_pantry');
+    if (pa) state.pantry = JSON.parse(pa);
+    const st = localStorage.getItem('mt_settings');
+    if (st) Object.assign(state.settings, JSON.parse(st));
+  } catch(e) { console.error('Cache read error', e); }
+}
+
+// Debounced auto-save (replaces old saveLocal + autoSync)
+let saveTimer = null;
+function save() {
+  state.dirty = true;
+  cacheLocal(); // immediate local cache
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(cloudSave, 1500);
+}
+
+// Legacy compat — old code calls saveLocal() and autoSync() separately
+function saveLocal() { save(); }
+function autoSync() { /* now handled by save() */ }
+
+// Manual sync buttons for settings page
+async function syncPush() { await cloudSave(); }
+async function syncPull() { await cloudLoad(); }
+
+function setSyncStatus(msg, cls) {
+  const el = document.getElementById('syncStatus');
+  el.textContent = msg;
+  el.className = 'sync-status' + (cls ? ' ' + cls : '');
+}
+
+// ── Tab switching ──
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  render();
+}
+
+// ── Render ──
+function render() {
+  const c = document.getElementById('content');
+  switch (state.tab) {
+    case 'log': c.innerHTML = renderLog(); break;
+    case 'meals': c.innerHTML = renderMeals(); break;
+    case 'progress': c.innerHTML = renderProgress(); break;
+    case 'settings': c.innerHTML = renderSettings(); break;
+  }
+}
+
+// ── Log tab ──
+function renderLog() {
+  const day = state.dailyLog[state.date] || { meals: [] };
+  const totalCal = day.meals.reduce((s, m) => s + (m.calories * (m.servings || 1)), 0);
+  const totalPro = day.meals.reduce((s, m) => s + (m.protein * (m.servings || 1)), 0);
+  const calPct = Math.min(100, (totalCal / state.settings.calorieTarget) * 100);
+  const proPct = Math.min(100, (totalPro / state.settings.proteinTarget) * 100);
+  const calOver = totalCal > state.settings.calorieTarget;
+  const isToday = state.date === todayStr();
+
+  let mealsHtml = '';
+  if (day.meals.length === 0) {
+    mealsHtml = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
+      <p>No meals logged${isToday ? ' today' : ''}</p>
+    </div>`;
+  } else {
+    mealsHtml = day.meals.map((m, i) => `
+      <div class="meal-entry">
+        <div class="meal-entry-info">
+          <div class="meal-entry-name">${esc(m.name)}${(m.servings||1) > 1 ? ` <span style="color:var(--text-dim);font-size:13px">×${m.servings}</span>` : ''}</div>
+          <div class="meal-entry-macros">
+            <span class="cal-val">${Math.round(m.calories * (m.servings||1))} cal</span> · <span class="pro-val">${Math.round(m.protein * (m.servings||1))}g protein</span>
+          </div>
+        </div>
+        <div class="meal-entry-actions">
+          <button class="icon-btn" onclick="editLoggedMeal(${i})" title="Edit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="icon-btn danger" onclick="removeLoggedMeal(${i})" title="Remove">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const favMeals = state.savedMeals.filter(m => m.favorite);
+  let quickAdd = '';
+  if (favMeals.length > 0) {
+    quickAdd = `<div class="quick-chips">${favMeals.map(m =>
+      `<button class="quick-chip" onclick="quickAddMeal('${m.id}')">${esc(m.name)}</button>`
+    ).join('')}</div>`;
+  }
+
+  return `
+    <div class="date-nav">
+      <button onclick="navDate(-1)">‹</button>
+      <span class="date-label" onclick="document.getElementById('datePicker').showPicker?.()">${formatDate(state.date)}${isToday ? ' · Today' : ''}</span>
+      <input type="date" id="datePicker" value="${state.date}" onchange="setDate(this.value)">
+      <button onclick="navDate(1)">›</button>
+    </div>
+
+    <div class="card">
+      <div class="macro-bar-wrap">
+        <div class="macro-bar-label">
+          <span style="color:${calOver?'var(--warn)':'var(--accent)'}">Calories</span>
+          <span class="val" style="color:${calOver?'var(--warn)':'var(--text)'}">${totalCal} / ${state.settings.calorieTarget}</span>
+        </div>
+        <div class="macro-bar">
+          <div class="macro-bar-fill cal ${calOver?'over':''}" style="width:${calPct}%"></div>
+        </div>
+      </div>
+      <div class="macro-bar-wrap">
+        <div class="macro-bar-label">
+          <span style="color:var(--protein)">Protein</span>
+          <span class="val">${totalPro}g / ${state.settings.proteinTarget}g</span>
+        </div>
+        <div class="macro-bar">
+          <div class="macro-bar-fill protein" style="width:${proPct}%"></div>
+        </div>
+      </div>
+      <div class="macro-remaining">
+        ${(() => {
+          const calLeft = state.settings.calorieTarget - totalCal;
+          const proLeft = state.settings.proteinTarget - totalPro;
+          if (totalCal === 0 && totalPro === 0) return '';
+          return `<span class="remain-val ${calLeft < 0 ? 'over' : ''}">${calLeft < 0 ? Math.abs(calLeft) + ' cal over' : calLeft + ' cal left'}</span> · <span class="remain-val ${proLeft < 0 ? 'over' : ''}">${proLeft < 0 ? Math.abs(proLeft) + 'g over' : proLeft + 'g left'}</span>`;
+        })()}
+      </div>
+    </div>
+
+    ${quickAdd}
+
+    <div class="card">
+      <div class="card-title">Meals</div>
+      ${mealsHtml}
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openAddMealModal()">+ Add Meal</button>
+      ${day.meals.length > 0 ? `<button class="btn btn-secondary" onclick="openCopyDay()">Copy Day</button>` : ''}
+    </div>
+  `;
+}
+
+function navDate(delta) {
+  state.date = shiftDate(state.date, delta);
+  render();
+}
+function setDate(val) {
+  if (val) { state.date = val; render(); }
+}
+
+// ── Add meal modal ──
+function openAddMealModal() {
+  const saved = state.savedMeals;
+
+  // Get recent unique meals from last 7 days of logs
+  const recentNames = new Set();
+  const recentMeals = [];
+  const sortedDates = Object.keys(state.dailyLog).sort().reverse().slice(0, 7);
+  for (const d of sortedDates) {
+    for (const m of (state.dailyLog[d]?.meals || [])) {
+      if (!recentNames.has(m.name)) {
+        recentNames.add(m.name);
+        recentMeals.push(m);
+      }
+      if (recentMeals.length >= 6) break;
+    }
+    if (recentMeals.length >= 6) break;
+  }
+
+  const recentHtml = recentMeals.length > 0
+    ? `<div class="card-title">Recent</div><div class="quick-chips" style="margin-bottom:14px">${recentMeals.map(m => {
+        // Check if this matches a saved meal
+        const sm = saved.find(s => s.name === m.name);
+        return sm
+          ? `<button class="recent-meal-chip" onclick="promptServings('${sm.id}')">${esc(m.name)}</button>`
+          : `<button class="recent-meal-chip" onclick="relogMeal(${JSON.stringify(m).replace(/"/g, '&quot;')})">${esc(m.name)}</button>`;
+      }).join('')}</div>`
+    : '';
+
+  const savedList = saved.length > 0
+    ? saved.map(m => `
+      <div class="saved-meal-card" onclick="promptServings('${m.id}')">
+        <div class="meal-entry-info">
+          <div class="meal-entry-name">${esc(m.name)}${m.recipe ? '<span class="recipe-badge">Recipe</span>' : ''}</div>
+          <div class="meal-entry-macros"><span class="cal-val">${Math.round(m.calories)} cal</span> · <span class="pro-val">${Math.round(m.protein)}g</span>${m.category ? ` · ${esc(m.category)}` : ''}</div>
+        </div>
+      </div>`).join('')
+    : '<p style="color:var(--text-dim);font-size:14px;padding:8px 0">No saved meals yet. Create one in the Meals tab, or add manually below.</p>';
+
+  openModal('Add Meal', `
+    ${recentHtml}
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" placeholder="Search saved meals..." oninput="filterSavedInModal(this.value)" id="modalSearch">
+    </div>
+    <div id="savedMealList">${savedList}</div>
+    <div style="text-align:center;padding:12px 0;color:var(--text-dim);font-size:13px">— or —</div>
+    <div class="form-group">
+      <label class="form-label">Name</label>
+      <input class="form-input" id="manualName" placeholder="e.g. Chicken breast">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Calories</label>
+        <input class="form-input" type="number" id="manualCal" placeholder="0" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Protein (g)</label>
+        <input class="form-input" type="number" id="manualPro" placeholder="0" inputmode="numeric">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Servings</label>
+        <input class="form-input" type="number" id="manualServ" value="1" min="0.25" step="0.25" inputmode="decimal">
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-dim);cursor:pointer">
+          <input type="checkbox" id="manualSave"> Save to meals
+        </label>
+      </div>
+    </div>
+    <button class="btn btn-primary mt-12" onclick="addManualMeal()">Add to Log</button>
+  `);
+}
+
+// Prompt for servings when adding a saved/recipe meal
+function promptServings(id) {
+  const meal = state.savedMeals.find(m => m.id === id);
+  if (!meal) return;
+  openModal('How much?', `
+    <div style="margin-bottom:14px">
+      <div style="font-size:16px;font-weight:700">${esc(meal.name)}</div>
+      <div style="font-size:13px;color:var(--text-dim);margin-top:4px">
+        <span class="cal-val">${Math.round(meal.calories)} cal</span> · <span class="pro-val">${Math.round(meal.protein)}g protein</span> per serving
+      </div>
+      ${meal.recipe ? `<div style="font-size:12px;color:var(--text-dim);margin-top:2px">Recipe makes ${meal.recipe.servings} servings</div>` : ''}
+      ${meal.recipe?.notes ? `<div class="prep-notes" style="margin-top:8px">${esc(meal.recipe.notes)}</div>` : ''}
+    </div>
+    <div class="form-group">
+      <label class="form-label">Servings to log</label>
+      <input class="form-input" type="number" id="logServings" value="1" min="0.25" step="0.25" inputmode="decimal" style="font-size:20px;text-align:center;font-weight:700"
+        oninput="document.getElementById('servingsPreview').innerHTML=Math.round(${meal.calories}*parseFloat(this.value||0))+' cal · '+Math.round(${meal.protein}*parseFloat(this.value||0))+'g protein'">
+    </div>
+    <div id="servingsPreview" style="text-align:center;font-size:14px;color:var(--text-dim);margin-bottom:12px">
+      ${Math.round(meal.calories)} cal · ${Math.round(meal.protein)}g protein
+    </div>
+    <button class="btn btn-primary" onclick="confirmAddServings('${id}')">Add to Log</button>
+  `);
+}
+
+function confirmAddServings(id) {
+  const meal = state.savedMeals.find(m => m.id === id);
+  if (!meal) return;
+  const servings = parseFloat(document.getElementById('logServings').value) || 1;
+  if (!state.dailyLog[state.date]) state.dailyLog[state.date] = { meals: [] };
+  state.dailyLog[state.date].meals.push({
+    id: uid(),
+    name: meal.name,
+    calories: meal.calories,
+    protein: meal.protein,
+    servings: servings,
+    savedMealId: meal.id
+  });
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+function relogMeal(m) {
+  if (!state.dailyLog[state.date]) state.dailyLog[state.date] = { meals: [] };
+  state.dailyLog[state.date].meals.push({
+    id: uid(),
+    name: m.name,
+    calories: m.calories,
+    protein: m.protein,
+    servings: 1
+  });
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+function filterSavedInModal(q) {
+  const list = document.getElementById('savedMealList');
+  if (!list) return;
+  const lq = q.toLowerCase();
+  const filtered = state.savedMeals.filter(m =>
+    m.name.toLowerCase().includes(lq) || (m.category||'').toLowerCase().includes(lq)
+  );
+  if (filtered.length === 0) {
+    list.innerHTML = '<p style="color:var(--text-dim);font-size:14px;padding:8px 0">No matches</p>';
+    return;
+  }
+  list.innerHTML = filtered.map(m => `
+    <div class="saved-meal-card" onclick="promptServings('${m.id}')">
+      <div class="meal-entry-info">
+        <div class="meal-entry-name">${esc(m.name)}${m.recipe ? '<span class="recipe-badge">Recipe</span>' : ''}</div>
+        <div class="meal-entry-macros"><span class="cal-val">${Math.round(m.calories)} cal</span> · <span class="pro-val">${Math.round(m.protein)}g</span>${m.category ? ` · ${esc(m.category)}` : ''}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function addSavedMealToLog(id) {
+  const meal = state.savedMeals.find(m => m.id === id);
+  if (!meal) return;
+  if (!state.dailyLog[state.date]) state.dailyLog[state.date] = { meals: [] };
+  state.dailyLog[state.date].meals.push({
+    id: uid(),
+    name: meal.name,
+    calories: meal.calories,
+    protein: meal.protein,
+    servings: 1,
+    savedMealId: meal.id
+  });
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+function addManualMeal() {
+  const name = document.getElementById('manualName').value.trim();
+  const cal = parseFloat(document.getElementById('manualCal').value) || 0;
+  const pro = parseFloat(document.getElementById('manualPro').value) || 0;
+  const serv = parseFloat(document.getElementById('manualServ').value) || 1;
+  const save = document.getElementById('manualSave').checked;
+  if (!name) { document.getElementById('manualName').focus(); return; }
+
+  if (!state.dailyLog[state.date]) state.dailyLog[state.date] = { meals: [] };
+  state.dailyLog[state.date].meals.push({ id: uid(), name, calories: cal, protein: pro, servings: serv });
+
+  if (save) {
+    state.savedMeals.push({ id: uid(), name, calories: cal, protein: pro, category: '', favorite: false });
+  }
+
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+function quickAddMeal(id) {
+  promptServings(id);
+}
+
+function editLoggedMeal(idx) {
+  const day = state.dailyLog[state.date];
+  if (!day) return;
+  const m = day.meals[idx];
+  openModal('Edit Meal', `
+    <div class="form-group">
+      <label class="form-label">Name</label>
+      <input class="form-input" id="editName" value="${esc(m.name)}">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Calories</label>
+        <input class="form-input" type="number" id="editCal" value="${m.calories}" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Protein (g)</label>
+        <input class="form-input" type="number" id="editPro" value="${m.protein}" inputmode="numeric">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Servings</label>
+      <input class="form-input" type="number" id="editServ" value="${m.servings||1}" min="0.25" step="0.25" inputmode="decimal">
+    </div>
+    <button class="btn btn-primary mt-12" onclick="saveEditedMeal(${idx})">Save</button>
+  `);
+}
+
+function saveEditedMeal(idx) {
+  const day = state.dailyLog[state.date];
+  if (!day) return;
+  day.meals[idx].name = document.getElementById('editName').value.trim() || day.meals[idx].name;
+  day.meals[idx].calories = parseFloat(document.getElementById('editCal').value) || 0;
+  day.meals[idx].protein = parseFloat(document.getElementById('editPro').value) || 0;
+  day.meals[idx].servings = parseFloat(document.getElementById('editServ').value) || 1;
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+function removeLoggedMeal(idx) {
+  const day = state.dailyLog[state.date];
+  if (!day) return;
+  day.meals.splice(idx, 1);
+  if (day.meals.length === 0) delete state.dailyLog[state.date];
+  saveLocal();
+  render();
+  autoSync();
+}
+
+// ── Copy day ──
+function openCopyDay() {
+  const srcDay = state.dailyLog[state.date];
+  if (!srcDay || srcDay.meals.length === 0) return;
+
+  // Show next 7 days as targets
+  const days = [];
+  for (let i = 1; i <= 7; i++) {
+    const d = shiftDate(state.date, i);
+    const dt = new Date(d + 'T12:00:00');
+    const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const existing = state.dailyLog[d]?.meals?.length || 0;
+    days.push({ date: d, label: dayNames[dt.getDay()], dateNum: dt.getDate(), existing });
+  }
+
+  openModal('Copy Day', `
+    <p style="font-size:14px;color:var(--text-dim);margin-bottom:14px">
+      Copy ${srcDay.meals.length} meal${srcDay.meals.length > 1 ? 's' : ''} from <strong>${formatDate(state.date)}</strong> to:
+    </p>
+    <div class="copy-day-targets" id="copyTargets">
+      ${days.map(d => `
+        <button class="copy-day-btn" data-date="${d.date}" onclick="toggleCopyTarget(this)">
+          ${d.label} ${d.dateNum}${d.existing ? ` <span style="font-size:10px;opacity:0.6">(${d.existing})</span>` : ''}
+        </button>
+      `).join('')}
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn btn-secondary btn-small" onclick="selectCopyWeekdays()">Weekdays</button>
+      <button class="btn btn-secondary btn-small" onclick="selectCopyAll()">All 7</button>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-dim);margin-bottom:14px;cursor:pointer">
+      <input type="checkbox" id="copyReplace"> Replace existing meals on those days
+    </label>
+    <button class="btn btn-primary" onclick="executeCopyDay()">Copy Meals</button>
+  `);
+}
+
+function toggleCopyTarget(btn) {
+  btn.classList.toggle('selected');
+}
+
+function selectCopyWeekdays() {
+  document.querySelectorAll('#copyTargets .copy-day-btn').forEach(btn => {
+    const d = new Date(btn.dataset.date + 'T12:00:00');
+    const day = d.getDay();
+    btn.classList.toggle('selected', day >= 1 && day <= 5);
+  });
+}
+
+function selectCopyAll() {
+  document.querySelectorAll('#copyTargets .copy-day-btn').forEach(btn => btn.classList.add('selected'));
+}
+
+function executeCopyDay() {
+  const srcDay = state.dailyLog[state.date];
+  if (!srcDay) return;
+  const replace = document.getElementById('copyReplace').checked;
+  const targets = [...document.querySelectorAll('#copyTargets .copy-day-btn.selected')].map(b => b.dataset.date);
+
+  if (targets.length === 0) return;
+
+  targets.forEach(d => {
+    const copiedMeals = srcDay.meals.map(m => ({ ...m, id: uid() }));
+    if (replace || !state.dailyLog[d]) {
+      state.dailyLog[d] = { meals: copiedMeals };
+    } else {
+      state.dailyLog[d].meals.push(...copiedMeals);
+    }
+  });
+
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+// ── Meals tab ──
+function renderMeals() {
+  let list = '';
+  if (state.savedMeals.length === 0) {
+    list = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <p>No saved meals yet</p>
+    </div>`;
+  } else {
+    const sorted = [...state.savedMeals].sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || a.name.localeCompare(b.name));
+    list = sorted.map(m => `
+      <div class="saved-meal-card" style="cursor:default">
+        <div class="meal-entry-info">
+          <div class="meal-entry-name">${esc(m.name)}${m.recipe ? '<span class="recipe-badge">Recipe</span>' : ''}</div>
+          <div class="meal-entry-macros"><span class="cal-val">${Math.round(m.calories)} cal</span> · <span class="pro-val">${Math.round(m.protein)}g</span>${m.category ? ` · ${esc(m.category)}` : ''}${m.recipe ? ` · ${m.recipe.servings} servings` : ''}</div>
+        </div>
+        <button class="fav-star ${m.favorite?'active':''}" onclick="toggleFav('${m.id}')">★</button>
+        ${m.recipe ? `<button class="icon-btn" onclick="openRecipeBuilder('${m.id}')" title="Edit recipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>` :
+          `<button class="icon-btn" onclick="editSavedMeal('${m.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>`}
+        <button class="icon-btn danger" onclick="deleteSavedMeal('${m.id}')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>
+    `).join('');
+  }
+
+  return `
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" placeholder="Search meals..." oninput="filterMealsTab(this.value)" id="mealsSearch">
+    </div>
+    <div id="mealsListContainer">${list}</div>
+    <div class="btn-row mt-12">
+      <button class="btn btn-secondary" onclick="openNewMealModal()">+ Quick Meal</button>
+      <button class="btn btn-primary" onclick="openRecipeBuilder()">+ Build Recipe</button>
+    </div>
+    <div class="btn-row mt-8">
+      <button class="btn btn-secondary" onclick="openPantryMatcher()" style="background:var(--protein-dim);color:var(--protein);border:1px solid rgba(59,130,246,0.3)">🔍 What Can I Make?</button>
+      <button class="btn btn-secondary" onclick="openShoppingList()" style="background:var(--warn-dim);color:var(--warn);border:1px solid rgba(245,158,11,0.3)">🛒 Shopping List</button>
+    </div>
+  `;
+}
+
+function filterMealsTab(q) {
+  const lq = q.toLowerCase();
+  const container = document.getElementById('mealsListContainer');
+  const filtered = state.savedMeals.filter(m =>
+    m.name.toLowerCase().includes(lq) || (m.category||'').toLowerCase().includes(lq)
+  );
+  const sorted = [...filtered].sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || a.name.localeCompare(b.name));
+  container.innerHTML = sorted.map(m => `
+    <div class="saved-meal-card" style="cursor:default">
+      <div class="meal-entry-info">
+        <div class="meal-entry-name">${esc(m.name)}</div>
+        <div class="meal-entry-macros"><span class="cal-val">${m.calories} cal</span> · <span class="pro-val">${m.protein}g</span>${m.category ? ` · ${esc(m.category)}` : ''}</div>
+      </div>
+      <button class="fav-star ${m.favorite?'active':''}" onclick="toggleFav('${m.id}')">★</button>
+      <button class="icon-btn" onclick="editSavedMeal('${m.id}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      </button>
+      <button class="icon-btn danger" onclick="deleteSavedMeal('${m.id}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+    </div>
+  `).join('') || '<p style="color:var(--text-dim);font-size:14px;padding:20px;text-align:center">No matches</p>';
+}
+
+function toggleFav(id) {
+  const m = state.savedMeals.find(x => x.id === id);
+  if (m) { m.favorite = !m.favorite; saveLocal(); render(); autoSync(); }
+}
+
+function openNewMealModal() {
+  openModal('New Meal', `
+    <div class="form-group">
+      <label class="form-label">Name</label>
+      <input class="form-input" id="newMealName" placeholder="e.g. Greek yogurt with honey">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Calories</label>
+        <input class="form-input" type="number" id="newMealCal" placeholder="0" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Protein (g)</label>
+        <input class="form-input" type="number" id="newMealPro" placeholder="0" inputmode="numeric">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Category (optional)</label>
+      <input class="form-input" id="newMealCat" placeholder="e.g. Breakfast, Snack, Prep">
+    </div>
+    <button class="btn btn-primary mt-12" onclick="saveNewMeal()">Save Meal</button>
+  `);
+}
+
+function saveNewMeal() {
+  const name = document.getElementById('newMealName').value.trim();
+  const cal = parseFloat(document.getElementById('newMealCal').value) || 0;
+  const pro = parseFloat(document.getElementById('newMealPro').value) || 0;
+  const cat = document.getElementById('newMealCat').value.trim();
+  if (!name) { document.getElementById('newMealName').focus(); return; }
+  state.savedMeals.push({ id: uid(), name, calories: cal, protein: pro, category: cat, favorite: false });
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+function editSavedMeal(id) {
+  const m = state.savedMeals.find(x => x.id === id);
+  if (!m) return;
+  openModal('Edit Meal', `
+    <div class="form-group">
+      <label class="form-label">Name</label>
+      <input class="form-input" id="editSName" value="${esc(m.name)}">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Calories</label>
+        <input class="form-input" type="number" id="editSCal" value="${m.calories}" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Protein (g)</label>
+        <input class="form-input" type="number" id="editSPro" value="${m.protein}" inputmode="numeric">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Category</label>
+      <input class="form-input" id="editSCat" value="${esc(m.category||'')}">
+    </div>
+    <button class="btn btn-primary mt-12" onclick="updateSavedMeal('${id}')">Save</button>
+  `);
+}
+
+function updateSavedMeal(id) {
+  const m = state.savedMeals.find(x => x.id === id);
+  if (!m) return;
+  m.name = document.getElementById('editSName').value.trim() || m.name;
+  m.calories = parseFloat(document.getElementById('editSCal').value) || 0;
+  m.protein = parseFloat(document.getElementById('editSPro').value) || 0;
+  m.category = document.getElementById('editSCat').value.trim();
+  saveLocal();
+  closeModal();
+  render();
+  autoSync();
+}
+
+function deleteSavedMeal(id) {
+  if (!confirm('Delete this meal?')) return;
+  state.savedMeals = state.savedMeals.filter(x => x.id !== id);
+  saveLocal();
+  render();
+  autoSync();
+}
+
+// ── Pantry & matcher ──
+function openPantryMatcher() {
+  renderPantryModal();
+}
+
+function renderPantryModal() {
+  const pantryChips = state.pantry.length > 0
+    ? state.pantry.map((name, i) => `<span class="pantry-chip">${esc(name)}<span class="chip-x" onclick="removePantryItem(${i})">✕</span></span>`).join('')
+    : '<span style="color:var(--text-dim);font-size:13px">No items — search to add ingredients you have on hand</span>';
+
+  const matches = getRecipeMatches();
+  let matchHtml = '';
+  if (matches.length === 0) {
+    matchHtml = '<p style="color:var(--text-dim);font-size:14px;text-align:center;padding:20px 0">' +
+      (state.pantry.length === 0 ? 'Add pantry items above to see matching recipes' :
+       state.savedMeals.filter(m => m.recipe).length === 0 ? 'No saved recipes to match against — build some first' :
+       'No matching recipes found') + '</p>';
+  } else {
+    matchHtml = matches.map(m => {
+      const pctClass = m.pct === 100 ? 'full' : m.pct >= 50 ? 'partial' : 'low';
+      return `
+        <div class="match-card">
+          <div class="match-header">
+            <span class="match-name">${esc(m.name)}</span>
+            <span class="match-pct ${pctClass}">${m.pct}%</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">${m.have.length}/${m.total} ingredients · ${Math.round(m.calPerServing)} cal · ${Math.round(m.proPerServing)}g protein/serving</div>
+          <div class="match-ings">
+            ${m.have.map(n => `<span class="match-ing have">✓ ${esc(n)}</span>`).join('')}
+            ${m.need.map(n => `<span class="match-ing need">✗ ${esc(n)}</span>`).join('')}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  openModal('What Can I Make?', `
+    <div class="card-title">My Pantry</div>
+    <div class="pantry-count">${state.pantry.length} item${state.pantry.length !== 1 ? 's' : ''}</div>
+    <div class="pantry-chips" id="pantryChips">${pantryChips}</div>
+
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" id="pantrySearch" placeholder="Search to add ingredients..." oninput="searchPantryItems(this.value)" autocomplete="off">
+    </div>
+    <div class="ing-search-results hidden" id="pantrySearchResults"></div>
+
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <button class="btn btn-secondary btn-small" onclick="clearPantry()">Clear All</button>
+    </div>
+
+    <div class="card-title" style="margin-top:4px">Matching Recipes</div>
+    <div id="matchResults">${matchHtml}</div>
+  `);
+}
+
+function searchPantryItems(q) {
+  const results = document.getElementById('pantrySearchResults');
+  if (!q || q.length < 2) { results.classList.add('hidden'); return; }
+  const lq = q.toLowerCase();
+  const allIngredients = [...state.customIngredients.map(c => ({...c, _custom: true})), ...INGREDIENTS];
+  const matches = allIngredients
+    .filter(ing => ing.name.toLowerCase().includes(lq) && !state.pantry.includes(ing.name))
+    .slice(0, 8);
+
+  if (matches.length === 0) {
+    // Allow adding freeform pantry items
+    const alreadyHave = state.pantry.some(p => p.toLowerCase() === lq);
+    results.innerHTML = alreadyHave
+      ? '<div class="ing-result" style="color:var(--text-dim)">Already in pantry</div>'
+      : `<div class="ing-result" onclick="addPantryFreeform('${esc(q.replace(/'/g, "\\'"))}')"><div class="ing-r-name">Add "${esc(q)}"</div><div class="ing-r-meta">Custom item</div></div>`;
+    results.classList.remove('hidden');
+    return;
+  }
+  results.innerHTML = matches.map(ing => `
+    <div class="ing-result" onclick="addPantryItem('${esc(ing.name.replace(/'/g, "\\'"))}')">
+      <div class="ing-r-name">${esc(ing.name)}${ing._custom ? ' <span style="color:#a78bfa;font-size:10px;font-weight:700">YOURS</span>' : ''}</div>
+      <div class="ing-r-meta">${ing.unit}</div>
+    </div>
+  `).join('');
+  results.classList.remove('hidden');
+}
+
+function addPantryItem(name) {
+  if (!state.pantry.includes(name)) {
+    state.pantry.push(name);
+    state.pantry.sort();
+    saveLocal();
+    autoSync();
+  }
+  document.getElementById('pantrySearch').value = '';
+  document.getElementById('pantrySearchResults').classList.add('hidden');
+  renderPantryModal();
+}
+
+function addPantryFreeform(name) {
+  const trimmed = name.trim();
+  if (trimmed && !state.pantry.includes(trimmed)) {
+    state.pantry.push(trimmed);
+    state.pantry.sort();
+    saveLocal();
+    autoSync();
+  }
+  document.getElementById('pantrySearch').value = '';
+  document.getElementById('pantrySearchResults').classList.add('hidden');
+  renderPantryModal();
+}
+
+function removePantryItem(idx) {
+  state.pantry.splice(idx, 1);
+  saveLocal();
+  autoSync();
+  renderPantryModal();
+}
+
+function clearPantry() {
+  if (!confirm('Clear all pantry items?')) return;
+  state.pantry = [];
+  saveLocal();
+  autoSync();
+  renderPantryModal();
+}
+
+function getRecipeMatches() {
+  const recipes = state.savedMeals.filter(m => m.recipe && m.recipe.ingredients.length > 0);
+  if (recipes.length === 0 || state.pantry.length === 0) return [];
+
+  const pantryLower = new Set(state.pantry.map(p => p.toLowerCase()));
+
+  const scored = recipes.map(meal => {
+    const ings = meal.recipe.ingredients;
+    const have = [];
+    const need = [];
+
+    ings.forEach(ing => {
+      // Fuzzy match: check if pantry has this ingredient by name
+      const ingLower = ing.name.toLowerCase();
+      // Try exact match first, then check if pantry item contains ingredient name or vice versa
+      const matched = pantryLower.has(ingLower) ||
+        [...pantryLower].some(p =>
+          p.includes(ingLower) || ingLower.includes(p) ||
+          // Match base ingredient (e.g. "ground beef 80/20" matches "ground beef 90/10" via "ground beef")
+          (ingLower.split(' ').slice(0, 2).join(' ').length > 4 && p.includes(ingLower.split(' ').slice(0, 2).join(' '))) ||
+          (p.split(' ').slice(0, 2).join(' ').length > 4 && ingLower.includes(p.split(' ').slice(0, 2).join(' ')))
+        );
+
+      if (matched) {
+        have.push(ing.name);
+      } else {
+        need.push(ing.name);
+      }
+    });
+
+    const pct = Math.round((have.length / ings.length) * 100);
+    return {
+      name: meal.name,
+      have,
+      need,
+      total: ings.length,
+      pct,
+      calPerServing: meal.calories,
+      proPerServing: meal.protein
+    };
+  });
+
+  // Sort: 100% first, then by descending match percentage, then by fewer missing
+  return scored
+    .filter(m => m.pct > 0)
+    .sort((a, b) => b.pct - a.pct || a.need.length - b.need.length);
+}
+
+// ── Shopping list generator ──
+function openShoppingList() {
+  const recipes = state.savedMeals.filter(m => m.recipe && m.recipe.ingredients.length > 0);
+  if (recipes.length === 0) {
+    openModal('Shopping List', `
+      <p style="color:var(--text-dim);font-size:14px;text-align:center;padding:20px 0">
+        No saved recipes yet. Build some recipes first, then generate a shopping list from them.
+      </p>
+      <button class="btn btn-secondary" onclick="closeModal()">OK</button>
+    `);
+    return;
+  }
+
+  const picks = recipes.map(r => `
+    <div class="shop-recipe-pick">
+      <label>
+        <input type="checkbox" class="shop-check" data-id="${r.id}" onchange="updateShopPreview()">
+        ${esc(r.name)}
+      </label>
+      <input type="number" class="shop-batches" data-id="${r.id}" value="1" min="1" step="1" inputmode="numeric" onchange="updateShopPreview()" title="Batches">
+    </div>
+  `).join('');
+
+  openModal('Shopping List', `
+    <div class="card-title">Select Recipes to Prep</div>
+    <p style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Check recipes and set how many batches of each</p>
+    ${picks}
+
+    <div class="btn-row mt-12" style="margin-bottom:14px">
+      <button class="btn btn-secondary btn-small" onclick="selectAllShop()">Select All</button>
+    </div>
+
+    <div id="shopListOutput"></div>
+  `);
+}
+
+function selectAllShop() {
+  document.querySelectorAll('.shop-check').forEach(cb => { cb.checked = true; });
+  updateShopPreview();
+}
+
+function updateShopPreview() {
+  const output = document.getElementById('shopListOutput');
+  const checked = [...document.querySelectorAll('.shop-check:checked')];
+  if (checked.length === 0) {
+    output.innerHTML = '';
+    return;
+  }
+
+  // Combine ingredients across selected recipes
+  const combined = {}; // { "name|unit": { name, unit, qty } }
+  checked.forEach(cb => {
+    const id = cb.dataset.id;
+    const batches = parseInt(document.querySelector(`.shop-batches[data-id="${id}"]`).value) || 1;
+    const meal = state.savedMeals.find(m => m.id === id);
+    if (!meal?.recipe) return;
+
+    meal.recipe.ingredients.forEach(ing => {
+      const key = `${ing.name.toLowerCase()}|${ing.unit.toLowerCase()}`;
+      if (!combined[key]) {
+        combined[key] = { name: ing.name, unit: ing.unit, qty: 0 };
+      }
+      combined[key].qty += ing.qty * batches;
+    });
+  });
+
+  // Check pantry
+  const pantryLower = new Set(state.pantry.map(p => p.toLowerCase()));
+  const items = Object.values(combined).sort((a, b) => a.name.localeCompare(b.name));
+  const needItems = items.filter(it => !pantryLower.has(it.name.toLowerCase()) &&
+    ![...pantryLower].some(p => p.includes(it.name.toLowerCase().split(' ').slice(0,2).join(' '))));
+  const haveItems = items.filter(it => !needItems.includes(it));
+
+  const formatQty = (qty, unit) => {
+    const rounded = Math.round(qty * 100) / 100;
+    return `${rounded} ${unit}`;
+  };
+
+  let html = '';
+  if (needItems.length > 0) {
+    html += `<div class="card-title" style="color:var(--warn)">Need to Buy (${needItems.length})</div>`;
+    html += needItems.map(it =>
+      `<div class="shop-list-item"><span class="shop-name">${esc(it.name)}</span><span class="shop-qty">${formatQty(it.qty, it.unit)}</span></div>`
+    ).join('');
+  }
+
+  if (haveItems.length > 0) {
+    html += `<div class="card-title" style="margin-top:14px;color:var(--accent)">In Pantry (${haveItems.length})</div>`;
+    html += haveItems.map(it =>
+      `<div class="shop-list-item in-pantry"><span class="shop-name">${esc(it.name)}</span><span class="shop-qty">${formatQty(it.qty, it.unit)}</span></div>`
+    ).join('');
+  }
+
+  html += `<button class="btn btn-primary mt-12" onclick="copyShopList()">Copy List</button>`;
+  output.innerHTML = html;
+}
+
+function copyShopList() {
+  const items = [...document.querySelectorAll('.shop-list-item:not(.in-pantry)')];
+  const text = items.map(el => {
+    const name = el.querySelector('.shop-name').textContent;
+    const qty = el.querySelector('.shop-qty').textContent;
+    return `☐ ${name} — ${qty}`;
+  }).join('\n');
+
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.querySelector('#shopListOutput .btn-primary');
+      if (btn) { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy List', 1500); }
+    });
+  }
+}
+
+// ── Recipe builder ──
+function openRecipeBuilder(editId) {
+  resetRecipeState();
+  let isEdit = false;
+  if (editId) {
+    const existing = state.savedMeals.find(m => m.id === editId);
+    if (existing && existing.recipe) {
+      isEdit = true;
+      recipeState.name = existing.name;
+      recipeState.servings = existing.recipe.servings;
+      recipeState.category = existing.category || 'Meal Prep';
+      recipeState.notes = existing.recipe.notes || '';
+      recipeState.ingredients = JSON.parse(JSON.stringify(existing.recipe.ingredients));
+    }
+  }
+  recipeState._editId = editId || null;
+  renderRecipeModal(isEdit);
+}
+
+function renderRecipeModal(isEdit) {
+  const totals = calcRecipeTotals();
+  const perServing = recipeState.servings > 0
+    ? { cal: Math.round(totals.cal / recipeState.servings), pro: Math.round(totals.pro / recipeState.servings) }
+    : { cal: 0, pro: 0 };
+
+  const ingList = recipeState.ingredients.length > 0
+    ? recipeState.ingredients.map((ing, i) => `
+      <div class="recipe-ing-item">
+        <div class="recipe-ing-info">
+          <div class="recipe-ing-name">${esc(ing.name)}</div>
+          <div class="recipe-ing-detail">${ing.qty} ${esc(ing.unit)} · ${Math.round(ing.totalCal)} cal · ${Math.round(ing.totalProtein)}g protein</div>
+        </div>
+        <button class="icon-btn danger" onclick="removeRecipeIng(${i})">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    `).join('')
+    : '<p style="color:var(--text-dim);font-size:13px;padding:12px 0;text-align:center">No ingredients added yet</p>';
+
+  openModal(isEdit ? 'Edit Recipe' : 'Build Recipe', `
+    <div class="form-group">
+      <label class="form-label">Recipe Name</label>
+      <input class="form-input" id="recipeName" value="${esc(recipeState.name)}" placeholder="e.g. Burger Bowls">
+    </div>
+
+    <div class="servings-control">
+      <span>Makes</span>
+      <input type="number" id="recipeServings" value="${recipeState.servings}" min="1" step="1" inputmode="numeric" onchange="updateRecipeServings(this.value)">
+      <span>servings</span>
+    </div>
+
+    <div class="recipe-totals">
+      <div class="rt-block">
+        <div class="rt-val cal">${totals.cal}</div>
+        <div class="rt-label">Total cal</div>
+      </div>
+      <div class="rt-block">
+        <div class="rt-val pro">${totals.pro}g</div>
+        <div class="rt-label">Total protein</div>
+      </div>
+      <div class="rt-block" style="border-left:1px solid var(--border);padding-left:12px">
+        <div class="rt-val cal">${perServing.cal}</div>
+        <div class="rt-label">Cal / serving</div>
+      </div>
+      <div class="rt-block">
+        <div class="rt-val pro">${perServing.pro}g</div>
+        <div class="rt-label">Pro / serving</div>
+      </div>
+    </div>
+
+    <div class="card-title" style="margin-top:8px">Ingredients</div>
+    <div class="recipe-ing-list">${ingList}</div>
+
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" class="search-input" id="ingSearchInput" placeholder="Search ingredients..." oninput="searchIngredients(this.value)" autocomplete="off">
+    </div>
+    <div class="ing-search-results hidden" id="ingSearchResults"></div>
+
+    <button class="btn btn-secondary btn-small" onclick="openCustomIngredient()">+ Custom Ingredient</button>
+
+    <div class="form-group" style="margin-top:14px">
+      <label class="form-label">Prep Notes (optional)</label>
+      <textarea class="form-input" id="recipeNotes" placeholder="e.g. Cook beef on medium-high, drain fat. Cook rice 15 min. Mix everything in large bowl...">${esc(recipeState.notes)}</textarea>
+    </div>
+
+    <div class="btn-row mt-12">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRecipe()">${isEdit ? 'Update' : 'Save'} Recipe</button>
+    </div>
+  `);
+}
+
+function calcRecipeTotals() {
+  return recipeState.ingredients.reduce((s, ing) => ({
+    cal: s.cal + (ing.totalCal || 0),
+    pro: s.pro + (ing.totalProtein || 0)
+  }), { cal: 0, pro: 0 });
+}
+
+function updateRecipeServings(val) {
+  recipeState.servings = Math.max(1, parseInt(val) || 1);
+  // Update the totals display without full re-render
+  const totals = calcRecipeTotals();
+  const perServing = {
+    cal: Math.round(totals.cal / recipeState.servings),
+    pro: Math.round(totals.pro / recipeState.servings)
+  };
+  const blocks = document.querySelectorAll('.recipe-totals .rt-block');
+  if (blocks.length >= 4) {
+    blocks[2].querySelector('.rt-val').textContent = perServing.cal;
+    blocks[3].querySelector('.rt-val').textContent = perServing.pro + 'g';
+  }
+}
+
+function searchIngredients(q) {
+  const results = document.getElementById('ingSearchResults');
+  if (!q || q.length < 2) { results.classList.add('hidden'); return; }
+  const lq = q.toLowerCase();
+  const allIngredients = [...state.customIngredients.map(c => ({...c, _custom: true})), ...INGREDIENTS];
+  const matches = allIngredients.filter(ing => ing.name.toLowerCase().includes(lq)).slice(0, 8);
+  if (matches.length === 0) {
+    results.innerHTML = '<div class="ing-result" style="color:var(--text-dim)">No matches — use Custom Ingredient</div>';
+    results.classList.remove('hidden');
+    return;
+  }
+  results.innerHTML = matches.map((ing, i) => `
+    <div class="ing-result" onclick="selectIngredient(${i}, '${lq}')">
+      <div class="ing-r-name">${esc(ing.name)}${ing._custom ? ' <span style="color:#a78bfa;font-size:10px;font-weight:700">YOURS</span>' : ''}</div>
+      <div class="ing-r-meta">${ing.cal} cal / ${ing.protein}g protein per ${ing.per} ${ing.unit}</div>
+    </div>
+  `).join('');
+  results.classList.remove('hidden');
+}
+
+function selectIngredient(idx, query) {
+  const lq = query.toLowerCase();
+  const allIngredients = [...state.customIngredients.map(c => ({...c, _custom: true})), ...INGREDIENTS];
+  const matches = allIngredients.filter(ing => ing.name.toLowerCase().includes(lq));
+  const ing = matches[idx];
+  if (!ing) return;
+  document.getElementById('ingSearchResults').classList.add('hidden');
+  document.getElementById('ingSearchInput').value = '';
+
+  // Show quantity input inline
+  openModal('Add ' + ing.name, `
+    <div style="margin-bottom:14px;font-size:14px;color:var(--text-dim)">
+      ${ing.cal} cal · ${ing.protein}g protein per ${ing.per} ${ing.unit}
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Quantity</label>
+        <input class="form-input" type="number" id="ingQty" value="1" min="0.01" step="any" inputmode="decimal" autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Unit</label>
+        <input class="form-input" id="ingUnit" value="${esc(ing.unit)}" readonly style="color:var(--text-dim)">
+      </div>
+    </div>
+    <div class="btn-row mt-12">
+      <button class="btn btn-secondary" onclick="renderRecipeModal(!!recipeState._editId)">Back</button>
+      <button class="btn btn-primary" onclick="confirmAddIngredient('db', ${JSON.stringify(ing).replace(/'/g, "\\'")})"">Add</button>
+    </div>
+  `);
+}
+
+function confirmAddIngredient(type, dbIng) {
+  if (type === 'db') {
+    const qty = parseFloat(document.getElementById('ingQty').value) || 0;
+    if (qty <= 0) return;
+    const ratio = qty / dbIng.per;
+    recipeState.ingredients.push({
+      id: uid(),
+      name: dbIng.name,
+      qty: qty,
+      unit: dbIng.unit,
+      calPer: dbIng.cal / dbIng.per,
+      proteinPer: dbIng.protein / dbIng.per,
+      totalCal: Math.round(dbIng.cal * ratio * 10) / 10,
+      totalProtein: Math.round(dbIng.protein * ratio * 10) / 10
+    });
+  }
+  renderRecipeModal(!!recipeState._editId);
+}
+
+function openCustomIngredient() {
+  openModal('Custom Ingredient', `
+    <div class="form-group">
+      <label class="form-label">Ingredient Name</label>
+      <input class="form-input" id="custIngName" placeholder="e.g. Protein bar">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Quantity</label>
+        <input class="form-input" type="number" id="custIngQty" value="1" min="0.01" step="any" inputmode="decimal">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Unit</label>
+        <input class="form-input" id="custIngUnit" placeholder="oz, cup, each...">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Total Calories</label>
+        <input class="form-input" type="number" id="custIngCal" placeholder="0" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Total Protein (g)</label>
+        <input class="form-input" type="number" id="custIngPro" placeholder="0" inputmode="numeric">
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--text-dim);margin-top:-6px;margin-bottom:12px">Enter total macros for the full quantity above</p>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="renderRecipeModal(!!recipeState._editId)">Back</button>
+      <button class="btn btn-primary" onclick="addCustomIngredient()">Add</button>
+    </div>
+  `);
+}
+
+function addCustomIngredient() {
+  const name = document.getElementById('custIngName').value.trim();
+  const qty = parseFloat(document.getElementById('custIngQty').value) || 1;
+  const unit = document.getElementById('custIngUnit').value.trim() || 'each';
+  const cal = parseFloat(document.getElementById('custIngCal').value) || 0;
+  const pro = parseFloat(document.getElementById('custIngPro').value) || 0;
+  if (!name) { document.getElementById('custIngName').focus(); return; }
+
+  // Add to recipe
+  recipeState.ingredients.push({
+    id: uid(),
+    name,
+    qty,
+    unit,
+    calPer: qty > 0 ? cal / qty : 0,
+    proteinPer: qty > 0 ? pro / qty : 0,
+    totalCal: cal,
+    totalProtein: pro
+  });
+
+  // Save to persistent ingredient database (normalized per unit)
+  const exists = state.customIngredients.some(c => c.name.toLowerCase() === name.toLowerCase());
+  if (!exists) {
+    state.customIngredients.push({
+      name,
+      cal: qty > 0 ? Math.round(cal / qty * 10) / 10 : cal,
+      protein: qty > 0 ? Math.round(pro / qty * 10) / 10 : pro,
+      per: 1,
+      unit
+    });
+    saveLocal();
+    autoSync();
+  }
+
+  renderRecipeModal(!!recipeState._editId);
+}
+
+function removeRecipeIng(idx) {
+  recipeState.ingredients.splice(idx, 1);
+  renderRecipeModal(!!recipeState._editId);
+}
+
+function saveRecipe() {
+  const name = document.getElementById('recipeName').value.trim();
+  if (!name) { document.getElementById('recipeName').focus(); return; }
+  if (recipeState.ingredients.length === 0) return;
+
+  const servings = Math.max(1, parseInt(document.getElementById('recipeServings').value) || 1);
+  const totals = calcRecipeTotals();
+  const calPerServing = Math.round(totals.cal / servings);
+  const proPerServing = Math.round(totals.pro / servings);
+
+  const notes = (document.getElementById('recipeNotes')?.value || '').trim();
+
+  const recipe = {
+    servings,
+    notes,
+    ingredients: JSON.parse(JSON.stringify(recipeState.ingredients))
+  };
+
+  if (recipeState._editId) {
+    const existing = state.savedMeals.find(m => m.id === recipeState._editId);
+    if (existing) {
+      existing.name = name;
+      existing.calories = calPerServing;
+      existing.protein = proPerServing;
+      existing.recipe = recipe;
+    }
+  } else {
+    state.savedMeals.push({
+      id: uid(),
+      name,
+      calories: calPerServing,
+      protein: proPerServing,
+      category: 'Meal Prep',
+      favorite: false,
+      recipe
+    });
+  }
+
+  saveLocal();
+  closeModal();
+  resetRecipeState();
+  render();
+  autoSync();
+}
+
+// ── Progress tab ──
+function renderProgress() {
+  // Last 4 weeks
+  const today = new Date();
+  let weeks = [];
+  for (let w = 3; w >= 0; w--) {
+    let week = [];
+    for (let d = 0; d < 7; d++) {
+      const dt = new Date(today);
+      dt.setDate(today.getDate() - (w * 7 + (6 - d)));
+      const key = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+      const day = state.dailyLog[key] || { meals: [] };
+      const totalCal = day.meals.reduce((s, m) => s + (m.calories * (m.servings||1)), 0);
+      const totalPro = day.meals.reduce((s, m) => s + (m.protein * (m.servings||1)), 0);
+      const isToday = key === todayStr();
+      week.push({ key, dt, totalCal, totalPro, isToday, logged: day.meals.length > 0 });
+    }
+    weeks.push(week);
+  }
+
+  const dayNames = ['S','M','T','W','T','F','S'];
+
+  // Averages for last 7 logged days
+  const loggedDays = Object.entries(state.dailyLog)
+    .filter(([_, v]) => v.meals.length > 0)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 7);
+  const avgCal = loggedDays.length ? Math.round(loggedDays.reduce((s, [_, v]) => s + v.meals.reduce((ss, m) => ss + m.calories * (m.servings||1), 0), 0) / loggedDays.length) : 0;
+  const avgPro = loggedDays.length ? Math.round(loggedDays.reduce((s, [_, v]) => s + v.meals.reduce((ss, m) => ss + m.protein * (m.servings||1), 0), 0) / loggedDays.length) : 0;
+
+  return `
+    <div class="card">
+      <div class="card-title">Last 7 Logged Days Avg</div>
+      <div style="display:flex;gap:24px">
+        <div>
+          <div style="font-size:28px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums">${avgCal}</div>
+          <div style="font-size:12px;color:var(--text-dim)">cal / day</div>
+        </div>
+        <div>
+          <div style="font-size:28px;font-weight:800;color:var(--protein);font-variant-numeric:tabular-nums">${avgPro}g</div>
+          <div style="font-size:12px;color:var(--text-dim)">protein / day</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">4-Week Overview</div>
+      <div class="week-row" style="margin-bottom:4px">
+        ${dayNames.map(d => `<div class="day-col"><div class="day-label">${d}</div></div>`).join('')}
+      </div>
+      ${weeks.map(week => `
+        <div class="week-row">
+          ${week.map(d => {
+            let cls = 'empty';
+            let inner = `<span style="font-size:10px;opacity:0.5">${d.dt.getDate()}</span>`;
+            if (d.logged) {
+              cls = d.totalCal > state.settings.calorieTarget ? 'over' : 'logged';
+              inner = `<span>${Math.round(d.totalCal/100)}c</span><span style="font-size:9px">${d.totalPro}p</span>`;
+            }
+            return `<div class="day-col"><div class="day-dot ${cls} ${d.isToday?'today':''}">${inner}</div></div>`;
+          }).join('')}
+        </div>
+      `).join('')}
+    </div>
+
+    <button class="btn btn-secondary mt-8" onclick="exportCSV()">Export CSV</button>
+  `;
+}
+
+function exportCSV() {
+  const rows = [['Date','Meal','Calories','Protein (g)','Servings']];
+  const dates = Object.keys(state.dailyLog).sort();
+  dates.forEach(d => {
+    const day = state.dailyLog[d];
+    day.meals.forEach(m => {
+      rows.push([d, m.name, m.calories, m.protein, m.servings || 1]);
+    });
+  });
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `meals_${todayStr()}.csv`;
+  a.click();
+}
+
+// ── Settings tab ──
+function renderSettings() {
+  return `
+    <div class="card">
+      <div class="card-title">Daily Targets</div>
+      <div class="setting-row">
+        <span class="setting-label">Calorie Target</span>
+        <div class="setting-value">
+          <input type="number" value="${state.settings.calorieTarget}" onchange="updateSetting('calorieTarget', this.value)" inputmode="numeric">
+          <span>cal</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Protein Target</span>
+        <div class="setting-value">
+          <input type="number" value="${state.settings.proteinTarget}" onchange="updateSetting('proteinTarget', this.value)" inputmode="numeric">
+          <span>g</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Cloud Sync</div>
+      <div class="form-group">
+        <label class="form-label">Supabase URL</label>
+        <input class="form-input" value="${esc(state.settings.supabaseUrl)}" onchange="updateSetting('supabaseUrl', this.value)" placeholder="https://xxxx.supabase.co">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Supabase Anon Key</label>
+        <input class="form-input" value="${esc(state.settings.supabaseKey)}" onchange="updateSetting('supabaseKey', this.value)" placeholder="eyJ...">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary btn-small" onclick="syncPull()">Pull</button>
+        <button class="btn btn-primary btn-small" onclick="syncPush()">Push</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Data</div>
+      <div style="font-size:13px;color:var(--text-dim);margin-bottom:12px">
+        ${Object.keys(state.dailyLog).length} days logged · ${state.savedMeals.length} saved meals
+      </div>
+      <button class="btn btn-secondary btn-small" onclick="if(confirm('Clear all data? This cannot be undone.')){state.dailyLog={};state.savedMeals=[];saveLocal();render();}">Clear All Data</button>
+    </div>
+  `;
+}
+
+function updateSetting(key, val) {
+  if (key === 'calorieTarget' || key === 'proteinTarget') {
+    state.settings[key] = parseInt(val) || 0;
+  } else {
+    state.settings[key] = val.trim();
+  }
+  saveLocal();
+}
+
+// ── Modal helpers ──
+function openModal(title, bodyHtml) {
+  const mc = document.getElementById('modalContent');
+  mc.innerHTML = `
+    <div class="modal-header">
+      <span class="modal-title">${title}</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    ${bodyHtml}
+  `;
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+}
+
+// ── Auto-sync debounce ──
+let syncTimer = null;
+function autoSync() {
+  if (!state.settings.supabaseUrl) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncPush, 3000);
+}
+
+// ── Escape HTML ──
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── Init ──
+function init() {
+  // Load local cache for instant render
+  loadLocalCache();
+  render();
+  // Then pull cloud (source of truth) and re-render
+  cloudLoad();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
